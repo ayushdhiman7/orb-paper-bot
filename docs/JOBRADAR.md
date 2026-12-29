@@ -6,7 +6,7 @@ digest of the best 5 to 7. Each job shows why it fits, likely interview question
 The ORB trading bot is archived on branch `archive/orb-trading-final`.
 
 ## What it can and cannot tell you
-- **Fresh jobs:** only jobs whose posting time is inside 24 hours are kept. The free job APIs cover fewer
+- **Fresh jobs:** only jobs with a proven posting time inside 24 hours are kept. Free sources cover fewer postings than
   postings than Indeed or Naukri, so some days will have fewer than 5. The digest says so honestly.
 - **Interview questions:** AI-written *likely* questions from the job post (or a built-in bank without an AI key).
   They are not questions candidates reported.
@@ -14,10 +14,16 @@ The ORB trading bot is archived on branch `archive/orb-trading-final`.
   pages. For exact Indeed ratings and headcount, ask Claude in chat ("company check: <name>").
 - Nothing is applied for or sent for you.
 
+## Sources (all free)
+- Keyless: Remotive and Arbeitnow (remote roles open to India).
+- Gemini + Google Search (uses your existing `GEMINI_API_KEY`): finds postings on company career pages. The script opens
+  every link itself and keeps a job only if the page loads and shows a posting date inside 24 hours. LinkedIn, Naukri,
+  Indeed and Glassdoor are never used.
+- Optional extra keys: `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` (free signup, check its terms) and `JOOBLE_API_KEY`.
+
 ## Setup (on EC2, once)
-1. Free keys: Adzuna at https://developer.adzuna.com (App ID and App Key). Jooble at https://jooble.org/api/about (optional).
-2. Add to `.env` (names only here): `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, optional `JOOBLE_API_KEY`.
-   `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` are already there.
+1. Nothing to sign up for. `.env` already needs `GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+2. (Optional) add the Adzuna/Jooble keys above for more jobs.
 3. Test without sending or saving: `.venv/bin/python -m jobradar.daily --dry-run`
 4. Install and enable the timer:
    ```

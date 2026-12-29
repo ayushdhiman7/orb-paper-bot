@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from . import digest, enrich, pipeline, scoring, sources, telegram
+from . import digest, discover, enrich, pipeline, scoring, sources, telegram
 from .config import Config
 from .http import FetchError
 from .store import Store
@@ -17,7 +17,8 @@ from .store import Store
 IST = ZoneInfo("Asia/Kolkata")
 
 
-def collect(cfg, env, now, *, adzuna=sources.adzuna_jobs, jooble=sources.jooble_jobs, remotive=sources.remotive_jobs, sleep=time.sleep):
+def collect(cfg, env, now, *, adzuna=sources.adzuna_jobs, jooble=sources.jooble_jobs, remotive=sources.remotive_jobs,
+            arbeitnow=sources.arbeitnow_jobs, find=discover.discover, sleep=time.sleep):
     jobs, problems = [], []
     since = (now - timedelta(hours=cfg.max_age_hours)).strftime("%Y-%m-%d")
     days = max(1, -(-cfg.max_age_hours // 24))
@@ -41,8 +42,12 @@ def collect(cfg, env, now, *, adzuna=sources.adzuna_jobs, jooble=sources.jooble_
     if cfg.include_remote:
         for what in ("javascript", "react", "node"):
             run("remotive", lambda w=what: remotive(w))
-    if not (env.get("ADZUNA_APP_ID") or env.get("JOOBLE_API_KEY")):
-        problems.append("no job API key set (add ADZUNA_APP_ID/ADZUNA_APP_KEY or JOOBLE_API_KEY)")
+        run("arbeitnow", arbeitnow)
+    if env.get("GEMINI_API_KEY"):
+        try:
+            jobs.extend(find(cfg, now))   # Gemini search; only jobs whose page proves a fresh date survive
+        except Exception as exc:
+            problems.append(f"gemini search ({type(exc).__name__})")
     # The same API failing for every query is reported once, not 30 times.
     return jobs, sorted(set(problems))
 

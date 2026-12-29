@@ -168,3 +168,42 @@ def test_dry_run_sends_and_stores_nothing(monkeypatch, capsys):
     daily.run(Config(), {"SUPABASE_URL": "u", "SUPABASE_KEY": "k"}, NOW, dry_run=True,
               deps={"collect": _fake_collect, "store": store, "enrich": lambda j, m: {"interview_questions": [], "company_links": {}}})
     assert store.saved == [] and "Job Radar" in capsys.readouterr().out
+
+
+def test_arbeitnow_keeps_remote_or_india_only():
+    from jobradar.sources import arbeitnow_jobs
+    now = 1_800_000_000
+    rows = {"data": [
+        {"slug": "a", "title": "React Dev", "company_name": "X", "location": "Berlin", "remote": False, "url": "u1", "created_at": now},
+        {"slug": "b", "title": "Node Dev", "company_name": "Y", "location": "Pune, India", "remote": False, "url": "u2", "created_at": now},
+        {"slug": "c", "title": "JS Dev", "company_name": "Z", "location": "Remote", "remote": True, "url": "u3", "created_at": now}]}
+    jobs = arbeitnow_jobs(fetch=lambda url: rows)
+    assert [j.source_id for j in jobs] == ["b", "c"]
+    assert jobs[0].posted_at is not None
+
+
+def test_discover_keeps_only_verified_fresh_jobs():
+    from datetime import datetime, timezone, timedelta
+    from jobradar import discover
+    from jobradar.config import Config
+    now = datetime(2026, 12, 29, 4, 0, tzinfo=timezone.utc)
+    recent = (now - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    old = (now - timedelta(days=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    pages = {
+        "https://co.example/fresh": f'<script>{{"datePosted": "{recent}"}}</script> React role',
+        "https://co.example/old": f'{{"datePosted": "{old}"}}',
+        "https://co.example/nodate": "React role, no date here",
+        "https://www.linkedin.com/jobs/1": '{"datePosted": "' + recent + '"}',
+    }
+
+    def get(url):
+        if url not in pages:
+            raise OSError("dead")
+        return url, pages[url]
+
+    reply = ('[' + ",".join('{"title":"React Developer","company":"Co","location":"Mohali","url":"%s"}' % u
+                            for u in list(pages) + ["https://co.example/dead"]) + ']')
+    jobs = discover.discover(Config(), now, ask=lambda prompt: "Here: " + reply, get=get)
+    assert [j.url for j in jobs] == ["https://co.example/fresh"]
+    assert discover.discover(Config(), now, ask=lambda p: None, get=get) == []
+    assert discover.discover(Config(), now, ask=lambda p: "not json", get=get) == []

@@ -74,3 +74,21 @@ def remotive_jobs(search, *, fetch=request_json):
             url=row.get("url", ""), posted_at=parse_time(row.get("publication_date")),
             description=clean(row.get("description"))[:2000], salary=clean(row.get("salary")), remote=True))
     return jobs
+
+
+def arbeitnow_jobs(*, fetch=request_json):
+    """Keyless board, mostly Europe: keep only remote roles or ones that mention India."""
+    data = fetch("https://www.arbeitnow.com/api/job-board-api") or {}
+    jobs = []
+    for row in data.get("data", []):
+        place = (row.get("location") or "").lower()
+        if not (row.get("remote") or "india" in place):
+            continue
+        created = row.get("created_at")
+        posted = datetime.fromtimestamp(created, timezone.utc) if isinstance(created, (int, float)) else parse_time(created)
+        jobs.append(Job(
+            source="arbeitnow", source_id=str(row.get("slug", "")), title=clean(row.get("title")),
+            company=clean(row.get("company_name")), location=clean(row.get("location")) or "Remote",
+            url=row.get("url", ""), posted_at=posted, description=clean(row.get("description"))[:2000],
+            remote=bool(row.get("remote"))))
+    return jobs
