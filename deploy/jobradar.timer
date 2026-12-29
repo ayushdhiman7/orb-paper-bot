@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Job Radar every morning
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

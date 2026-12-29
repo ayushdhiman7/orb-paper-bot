@@ -1,0 +1,16 @@
+[Unit]
+Description=Job Radar daily shortlist (fetch, score, send Telegram digest)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__DIR__
+# Keys come from .env: ADZUNA_APP_ID, ADZUNA_APP_KEY, JOOBLE_API_KEY (optional), GEMINI_API_KEY,
+# SUPABASE_URL, SUPABASE_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+EnvironmentFile=-__DIR__/.env
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+ExecStart=__DIR__/.venv/bin/python -u -m jobradar.daily
+TimeoutStartSec=900
