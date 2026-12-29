@@ -7,7 +7,7 @@ The ORB trading bot is archived on branch `archive/orb-trading-final`.
 
 ## What it can and cannot tell you
 - **Fresh jobs:** only jobs with a proven posting time inside 24 hours are kept. Free sources cover fewer postings than
-  postings than Indeed or Naukri, so some days will have fewer than 5. The digest says so honestly.
+  Indeed or Naukri, so some days will have fewer than 5. The digest says so honestly.
 - **Interview questions:** AI-written *likely* questions from the job post (or a built-in bank without an AI key).
   They are not questions candidates reported.
 - **Reviews and company size:** not available from any free API, and the review sites forbid scraping. The digest links to the real
