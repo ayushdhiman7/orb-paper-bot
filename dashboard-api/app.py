@@ -59,7 +59,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "PATCH"],
     allow_headers=["*"],
 )
 
@@ -500,6 +500,58 @@ def under_25_research_report():
     if not isinstance(payload, dict) or payload.get("mode") != "research_only" or payload.get("paper_only") is not True:
         raise HTTPException(status_code=503, detail="Under-₹25 report failed its safety validation")
     return payload
+
+
+JOB_STATUSES = ("new", "saved", "applied", "interview", "rejected", "ignored")
+JOB_COLUMNS = ("id,source,title,company,location,url,posted_at,salary,score,reasons,interview_questions,prep,"
+               "status,notes,digest_date,created_at")
+
+
+@app.get("/api/jobs")
+def list_jobs(days: int = Query(default=14, ge=1, le=365), status: str | None = Query(default=None)):
+    """Job Radar shortlist. Public job postings only; no login, no secrets."""
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        raise HTTPException(status_code=503, detail="Database configuration is missing")
+    if status is not None and status not in JOB_STATUSES:
+        raise HTTPException(status_code=422, detail="Unknown status")
+    try:
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        since = (datetime.now(UTC) - timedelta(days=days)).date().isoformat()
+        query = client.table("jobs").select(JOB_COLUMNS).gte("digest_date", since)
+        if status:
+            query = query.eq("status", status)
+        rows = query.order("digest_date", desc=True).order("score", desc=True).limit(500).execute().data or []
+        return {"jobs": rows}
+    except Exception:
+        raise HTTPException(status_code=502, detail="Unable to retrieve jobs")
+
+
+@app.patch("/api/jobs/{job_id}")
+async def update_job(job_id: int, request: Request):
+    """Only the status and notes of a job can change."""
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Invalid JSON")
+    changes = {}
+    if isinstance(body, dict) and "status" in body:
+        if body["status"] not in JOB_STATUSES:
+            raise HTTPException(status_code=422, detail="Unknown status")
+        changes["status"] = body["status"]
+    if isinstance(body, dict) and "notes" in body:
+        if not isinstance(body["notes"], str) or len(body["notes"]) > 2000:
+            raise HTTPException(status_code=422, detail="Notes must be text up to 2000 characters")
+        changes["notes"] = body["notes"]
+    if not changes:
+        raise HTTPException(status_code=422, detail="Nothing to update")
+    try:
+        client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        done = await run_in_threadpool(lambda: client.table("jobs").update(changes).eq("id", job_id).execute().data)
+    except Exception:
+        raise HTTPException(status_code=502, detail="Unable to update job")
+    if not done:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"id": job_id, **changes}
 
 
 @app.get("/health")

@@ -105,7 +105,7 @@ jobs:
       # `systemctl start` does nothing when the bot is already running, so a live session is never interrupted.
       # Failure here only warns: it must not fail or roll back the dashboard deploy.
       - name: Start paper bot if inside the trading window
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.restart_bot != true
+        if: false   # trading is retired (Job Radar); never auto-start orb-bot after a dashboard deploy
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}

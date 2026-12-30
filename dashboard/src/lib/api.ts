@@ -105,3 +105,30 @@ export async function loadResearch(): Promise<any> {
   if (!response.ok) throw new Error(typeof payload.detail === "string" ? payload.detail : "Unable to load the research report.");
   return payload;
 }
+
+export const JOB_STATUSES = ["new", "saved", "applied", "interview", "rejected", "ignored"] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export type JobPrep = { why_fit?: string; red_flags?: string[]; prep_focus?: string[]; company_links?: Record<string, string>; source?: string };
+export type Job = {
+  id: number; source: string; title: string; company: string; location: string; url: string;
+  posted_at: string | null; salary: string; score: number; reasons: string[];
+  interview_questions: string[]; prep: JobPrep; status: JobStatus; notes: string; digest_date: string;
+};
+
+export async function loadJobs(days: number): Promise<Job[]> {
+  if (!apiBase) throw new Error("Backend API is not configured. Set VITE_API_BASE_URL.");
+  const response = await fetch(`${apiBase}/api/jobs?days=${days}`, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`Jobs API returned HTTP ${response.status}.`);
+  const payload = (await response.json()) as { jobs?: Job[] };
+  if (!Array.isArray(payload.jobs)) throw new Error("Jobs API returned an invalid response.");
+  return payload.jobs;
+}
+
+export async function updateJob(id: number, changes: { status?: JobStatus; notes?: string }): Promise<void> {
+  const response = await fetch(`${apiBase}/api/jobs/${id}`, {
+    method: "PATCH",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(changes),
+  });
+  if (!response.ok) throw new Error(`Update failed (HTTP ${response.status}).`);
+}
